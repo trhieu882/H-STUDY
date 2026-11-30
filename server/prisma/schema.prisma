@@ -1,0 +1,333 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  STUDENT
+}
+
+enum StoredFileStatus {
+  PENDING_SCAN
+  READY
+  REJECTED
+}
+
+enum MaterialPriceType {
+  FREE
+  PAID
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum DocumentJobStatus {
+  QUEUED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+}
+
+enum QuestionStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+}
+
+enum QuestionReviewDecision {
+  APPROVED
+  REJECTED
+  EDITED
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  TIME_EXPIRED
+}
+
+model User {
+  id                    String              @id @default(uuid()) @db.Uuid
+  email                 String              @unique @db.VarChar(320)
+  name                  String              @db.VarChar(160)
+  passwordHash          String              @db.VarChar(255)
+  role                  UserRole            @default(STUDENT)
+  isActive              Boolean             @default(true)
+  createdAt             DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime            @updatedAt @db.Timestamptz(3)
+  sessions              UserSession[]
+  uploadedFiles         StoredFile[]        @relation("FileUploader")
+  createdMaterials      PracticeMaterial[]  @relation("MaterialCreator")
+  fileGrantsReceived    FileAccessGrant[]   @relation("GrantRecipient")
+  fileGrantsGiven       FileAccessGrant[]   @relation("GrantCreator")
+  cart                  Cart?
+  requestedDocumentJobs DocumentJob[]       @relation("DocumentJobRequester")
+  createdOnlineExams    OnlineExam[]        @relation("OnlineExamCreator")
+  createdExamVersions   OnlineExamVersion[] @relation("ExamVersionCreator")
+  questionReviews       QuestionReview[]
+  attempts              ExamAttempt[]
+}
+
+model UserSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  tokenHash  String   @unique @db.VarChar(64)
+  userId     String   @db.Uuid
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model StoredFile {
+  id               String            @id @default(uuid()) @db.Uuid
+  objectKey        String            @unique @db.VarChar(512)
+  originalName     String            @db.VarChar(255)
+  mimeType         String            @db.VarChar(127)
+  sizeBytes        BigInt
+  checksumSha256   String?           @db.VarChar(64)
+  status           StoredFileStatus  @default(PENDING_SCAN)
+  uploadedById     String            @db.Uuid
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  uploadedBy       User              @relation("FileUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  practiceMaterial PracticeMaterial?
+  onlineExams      OnlineExam[]
+  documentJobs     DocumentJob[]
+
+  @@index([uploadedById, createdAt])
+  @@index([status])
+}
+
+model PracticeMaterial {
+  id           String            @id @default(uuid()) @db.Uuid
+  title        String            @db.VarChar(240)
+  description  String?           @db.Text
+  subject      String            @db.VarChar(120)
+  priceType    MaterialPriceType @default(FREE)
+  priceVnd     Int?
+  status       ContentStatus     @default(DRAFT)
+  storedFileId String            @unique @db.Uuid
+  createdById  String            @db.Uuid
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+  storedFile   StoredFile        @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  createdBy    User              @relation("MaterialCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  accessGrants FileAccessGrant[]
+  cartItems    CartItem[]
+
+  @@index([status, subject])
+  @@index([priceType, status])
+}
+
+model FileAccessGrant {
+  id                 String           @id @default(uuid()) @db.Uuid
+  userId             String           @db.Uuid
+  practiceMaterialId String           @db.Uuid
+  grantedById        String           @db.Uuid
+  reason             String?          @db.VarChar(500)
+  expiresAt          DateTime?        @db.Timestamptz(3)
+  revokedAt          DateTime?        @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  user               User             @relation("GrantRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  practiceMaterial   PracticeMaterial @relation(fields: [practiceMaterialId], references: [id], onDelete: Cascade)
+  grantedBy          User             @relation("GrantCreator", fields: [grantedById], references: [id], onDelete: Restrict)
+
+  @@unique([userId, practiceMaterialId])
+  @@index([userId, revokedAt, expiresAt])
+}
+
+model Cart {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @unique @db.Uuid
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+}
+
+model CartItem {
+  id                 String           @id @default(uuid()) @db.Uuid
+  cartId             String           @db.Uuid
+  practiceMaterialId String           @db.Uuid
+  priceSnapshotVnd   Int
+  addedAt            DateTime         @default(now()) @db.Timestamptz(3)
+  cart               Cart             @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  practiceMaterial   PracticeMaterial @relation(fields: [practiceMaterialId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, practiceMaterialId])
+  @@index([cartId, addedAt])
+}
+
+model DocumentJob {
+  id             String            @id @default(uuid()) @db.Uuid
+  storedFileId   String            @db.Uuid
+  requestedById  String            @db.Uuid
+  status         DocumentJobStatus @default(QUEUED)
+  processor      String?           @db.VarChar(80)
+  errorMessage   String?           @db.Text
+  resultMetadata Json?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+  storedFile     StoredFile        @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  requestedBy    User              @relation("DocumentJobRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([storedFileId])
+}
+
+model OnlineExam {
+  id           String              @id @default(uuid()) @db.Uuid
+  title        String              @db.VarChar(240)
+  description  String?             @db.Text
+  subject      String              @db.VarChar(120)
+  sourceFileId String?             @db.Uuid
+  createdById  String              @db.Uuid
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime            @updatedAt @db.Timestamptz(3)
+  sourceFile   StoredFile?         @relation(fields: [sourceFileId], references: [id], onDelete: SetNull)
+  createdBy    User                @relation("OnlineExamCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  versions     OnlineExamVersion[]
+
+  @@index([subject, createdAt])
+}
+
+model OnlineExamVersion {
+  id              String        @id @default(uuid()) @db.Uuid
+  onlineExamId    String        @db.Uuid
+  versionNumber   Int
+  durationSeconds Int
+  status          ContentStatus @default(DRAFT)
+  createdById     String        @db.Uuid
+  publishedAt     DateTime?     @db.Timestamptz(3)
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  onlineExam      OnlineExam    @relation(fields: [onlineExamId], references: [id], onDelete: Cascade)
+  createdBy       User          @relation("ExamVersionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  questions       Question[]
+  attempts        ExamAttempt[]
+
+  @@unique([onlineExamId, versionNumber])
+  @@index([status, publishedAt])
+}
+
+model Question {
+  id              String                  @id @default(uuid()) @db.Uuid
+  examVersionId   String                  @db.Uuid
+  type            QuestionType
+  status          QuestionStatus          @default(DRAFT)
+  prompt          String                  @db.Text
+  points          Decimal                 @default(1) @db.Decimal(8, 2)
+  sortOrder       Int
+  sourceReference Json?
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @db.Timestamptz(3)
+  examVersion     OnlineExamVersion       @relation(fields: [examVersionId], references: [id], onDelete: Cascade)
+  options         QuestionOption[]
+  answerKey       QuestionAnswerKey?
+  reviews         QuestionReview[]
+  attemptAnswers  AttemptAnswer[]
+  results         AttemptQuestionResult[]
+
+  @@unique([examVersionId, sortOrder])
+  @@index([examVersionId, status])
+}
+
+model QuestionOption {
+  id         String          @id @default(uuid()) @db.Uuid
+  questionId String          @db.Uuid
+  label      String          @db.VarChar(1)
+  content    String          @db.Text
+  sortOrder  Int
+  question   Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedIn AttemptAnswer[] @relation("SelectedOption")
+
+  @@unique([questionId, label])
+  @@unique([questionId, sortOrder])
+}
+
+model QuestionAnswerKey {
+  id                 String   @id @default(uuid()) @db.Uuid
+  questionId         String   @unique @db.Uuid
+  correctOptionLabel String?  @db.VarChar(1)
+  correctBoolean     Boolean?
+  acceptedAnswers    Json?
+  gradingRules       Json?
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+  question           Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model QuestionReview {
+  id         String                 @id @default(uuid()) @db.Uuid
+  questionId String                 @db.Uuid
+  reviewerId String                 @db.Uuid
+  decision   QuestionReviewDecision
+  note       String?                @db.Text
+  createdAt  DateTime               @default(now()) @db.Timestamptz(3)
+  question   Question               @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  reviewer   User                   @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([questionId, createdAt])
+  @@index([reviewerId, createdAt])
+}
+
+model ExamAttempt {
+  id              String                  @id @default(uuid()) @db.Uuid
+  userId          String                  @db.Uuid
+  examVersionId   String                  @db.Uuid
+  status          AttemptStatus           @default(IN_PROGRESS)
+  startedAt       DateTime                @default(now()) @db.Timestamptz(3)
+  deadlineAt      DateTime                @db.Timestamptz(3)
+  submittedAt     DateTime?               @db.Timestamptz(3)
+  totalScore      Decimal?                @db.Decimal(10, 2)
+  user            User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  examVersion     OnlineExamVersion       @relation(fields: [examVersionId], references: [id], onDelete: Restrict)
+  answers         AttemptAnswer[]
+  questionResults AttemptQuestionResult[]
+
+  @@index([userId, startedAt])
+  @@index([status, deadlineAt])
+}
+
+model AttemptAnswer {
+  id               String          @id @default(uuid()) @db.Uuid
+  attemptId        String          @db.Uuid
+  questionId       String          @db.Uuid
+  selectedOptionId String?         @db.Uuid
+  booleanAnswer    Boolean?
+  textAnswer       String?         @db.Text
+  savedAt          DateTime        @updatedAt @db.Timestamptz(3)
+  attempt          ExamAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question         Question        @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption   QuestionOption? @relation("SelectedOption", fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId, savedAt])
+}
+
+model AttemptQuestionResult {
+  id            String      @id @default(uuid()) @db.Uuid
+  attemptId     String      @db.Uuid
+  questionId    String      @db.Uuid
+  awardedPoints Decimal     @default(0) @db.Decimal(8, 2)
+  isCorrect     Boolean?
+  feedback      String?     @db.Text
+  attempt       ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question      Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+}
