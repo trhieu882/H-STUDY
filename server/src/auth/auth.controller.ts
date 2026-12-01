@@ -15,6 +15,7 @@ import { DEFAULT_SESSION_COOKIE_NAME } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
+import { RegisterDto } from './dto/register.dto.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import type { AuthenticatedUser } from './auth.types.js';
 
@@ -32,6 +33,24 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<{ user: AuthenticatedUser }> {
     const result = await this.authService.login(dto.email, dto.password);
+    response.cookie(this.cookieName, result.token, {
+      httpOnly: true,
+      secure: this.config.get('NODE_ENV') === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: result.maxAgeMs,
+    });
+
+    return { user: result.user };
+  }
+
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<{ user: AuthenticatedUser }> {
+    const result = await this.authService.register(dto);
     response.cookie(this.cookieName, result.token, {
       httpOnly: true,
       secure: this.config.get('NODE_ENV') === 'production',

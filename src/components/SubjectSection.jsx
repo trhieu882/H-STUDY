@@ -1,37 +1,9 @@
 import React from "react";
-
-const subjects = [
-  {
-    id: 1,
-    name: "Toán Học",
-    icon: "📐",
-    description: "Chinh phục tư duy logic",
-    color: "subject-blue",
-  },
-  {
-    id: 2,
-    name: "Vật Lý",
-    icon: "⚛️",
-    description: "Khám phá thế giới tự nhiên",
-    color: "subject-purple",
-  },
-  {
-    id: 3,
-    name: "Hóa Học",
-    icon: "🧪",
-    description: "Khám phá phản ứng hóa học",
-    color: "subject-orange",
-  },
-  {
-    id: 4,
-    name: "Tiếng Anh",
-    icon: "🌍",
-    description: "Phát triển kỹ năng ngoại ngữ",
-    color: "subject-green",
-  },
-];
+import { useSubjectCatalog } from "../context/useSubjectCatalog";
 
 function SubjectSection() {
+  const { subjects } = useSubjectCatalog();
+
   return (
     <section className="subjects section-padding">
       <div className="container">

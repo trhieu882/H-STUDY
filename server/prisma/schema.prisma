@@ -80,6 +80,50 @@ model User {
   createdExamVersions   OnlineExamVersion[] @relation("ExamVersionCreator")
   questionReviews       QuestionReview[]
   attempts              ExamAttempt[]
+  createdSubjects       Subject[]           @relation("SubjectCreator")
+  createdClasses        SchoolClass[]       @relation("ClassCreator")
+}
+
+model Subject {
+  id             String         @id @default(uuid()) @db.Uuid
+  name           String         @db.VarChar(120)
+  normalizedName String         @unique @db.VarChar(120)
+  sortOrder      Int            @default(0)
+  isActive       Boolean        @default(true)
+  createdById    String?        @db.Uuid
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  createdBy      User?          @relation("SubjectCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  classSubjects  ClassSubject[]
+
+  @@index([isActive, sortOrder])
+}
+
+model SchoolClass {
+  id             String             @id @default(uuid()) @db.Uuid
+  name           String             @db.VarChar(80)
+  normalizedName String             @unique @db.VarChar(80)
+  sortOrder      Int                @default(0)
+  isActive       Boolean            @default(true)
+  createdById    String?            @db.Uuid
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
+  createdBy      User?              @relation("ClassCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  subjects       ClassSubject[]
+  materials      PracticeMaterial[]
+
+  @@index([isActive, sortOrder])
+}
+
+model ClassSubject {
+  classId     String      @db.Uuid
+  subjectId   String      @db.Uuid
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  schoolClass SchoolClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([classId, subjectId])
+  @@index([subjectId])
 }
 
 model UserSession {
@@ -119,6 +163,7 @@ model PracticeMaterial {
   title        String            @db.VarChar(240)
   description  String?           @db.Text
   subject      String            @db.VarChar(120)
+  classId      String?           @db.Uuid
   priceType    MaterialPriceType @default(FREE)
   priceVnd     Int?
   status       ContentStatus     @default(DRAFT)
@@ -127,12 +172,14 @@ model PracticeMaterial {
   createdAt    DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
   storedFile   StoredFile        @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
+  schoolClass  SchoolClass?      @relation(fields: [classId], references: [id], onDelete: SetNull)
   createdBy    User              @relation("MaterialCreator", fields: [createdById], references: [id], onDelete: Restrict)
   accessGrants FileAccessGrant[]
   cartItems    CartItem[]
 
   @@index([status, subject])
   @@index([priceType, status])
+  @@index([classId, subject, status])
 }
 
 model FileAccessGrant {

@@ -1,0 +1,30 @@
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AuthService } from '../auth.service.js';
+import { DEFAULT_SESSION_COOKIE_NAME } from '../auth.constants.js';
+import { AuthenticatedRequest } from '../auth.types.js';
+
+@Injectable()
+export class OptionalAuthGuard implements CanActivate {
+  constructor(
+    private readonly authService: AuthService,
+    private readonly config: ConfigService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const cookieName = this.config.get<string>(
+      'SESSION_COOKIE_NAME',
+      DEFAULT_SESSION_COOKIE_NAME,
+    );
+    const token = request.cookies?.[cookieName];
+
+    if (!token) {
+      return true;
+    }
+
+    request.user =
+      (await this.authService.findUserForSessionToken(token)) ?? undefined;
+    return true;
+  }
+}

@@ -1,6 +1,9 @@
 import React from "react";
+import { useSubjectCatalog } from "../context/useSubjectCatalog";
 
 function Footer() {
+  const { subjects } = useSubjectCatalog();
+
   return (
     <footer className="footer" id="lien-he">
       <div className="container">
@@ -28,10 +31,11 @@ function Footer() {
 
           <div className="footer-column">
             <h3>Môn học</h3>
-            <a href="#de-on-tap">Toán Học</a>
-            <a href="#de-on-tap">Vật Lý</a>
-            <a href="#de-on-tap">Hóa Học</a>
-            <a href="#de-on-tap">Tiếng Anh</a>
+            {subjects.map((subject) => (
+              <a href="#de-on-tap" key={subject.id}>
+                {subject.name}
+              </a>
+            ))}
           </div>
 
           <div className="footer-column">

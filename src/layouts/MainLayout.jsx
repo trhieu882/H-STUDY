@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { useAuth } from "../context/useAuth";
 
 function MainLayout({ children }) {
   const [notification, setNotification] = useState("");
+  const { logout } = useAuth();
 
   const showNotification = (message) => {
     setNotification(message);
@@ -17,12 +19,18 @@ function MainLayout({ children }) {
   return (
     <>
       <Header
-        onCartClick={() =>
-          showNotification("Giỏ hàng đang được phát triển!")
-        }
-        onAuthClick={(type) =>
-          showNotification(`${type} đang được phát triển!`)
-        }
+        onLogout={async () => {
+          try {
+            await logout();
+            showNotification("Bạn đã đăng xuất.");
+          } catch (error) {
+            showNotification(
+              error instanceof Error
+                ? error.message
+                : "Không thể đăng xuất. Vui lòng thử lại.",
+            );
+          }
+        }}
       />
 
       <main>{children}</main>

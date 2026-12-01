@@ -5,15 +5,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../../database/prisma.service.js';
+import { AuthService } from '../auth.service.js';
 import { DEFAULT_SESSION_COOKIE_NAME } from '../auth.constants.js';
 import { AuthenticatedRequest } from '../auth.types.js';
-import { hashSessionToken } from '../auth.utils.js';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly authService: AuthService,
     private readonly config: ConfigService,
   ) {}
 
@@ -29,26 +28,13 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Authentication is required');
     }
 
-    const session = await this.prisma.userSession.findFirst({
-      where: {
-        tokenHash: hashSessionToken(token),
-        expiresAt: { gt: new Date() },
-        user: { isActive: true },
-      },
-      select: {
-        user: {
-          select: { id: true, email: true, name: true, role: true },
-        },
-      },
-    });
+    const user = await this.authService.findUserForSessionToken(token);
 
-    if (!session) {
+    if (!user) {
       throw new UnauthorizedException('Session is invalid or expired');
     }
 
-    request.user = {
-      ...session.user,
-    };
+    request.user = user;
     return true;
   }
 }

@@ -10,20 +10,13 @@ const tutors = [
   },
   {
     id: 2,
-    name: "Gia sư Vật Lý",
-    subject: "Vật Lý",
-    experience: "5 năm kinh nghiệm",
-    icon: "⚛️",
-  },
-  {
-    id: 3,
     name: "Gia sư Hóa Học",
     subject: "Hóa Học",
     experience: "4 năm kinh nghiệm",
     icon: "🧪",
   },
   {
-    id: 4,
+    id: 3,
     name: "Gia sư Tiếng Anh",
     subject: "Tiếng Anh",
     experience: "3 năm kinh nghiệm",
@@ -68,7 +61,6 @@ function TutorPage() {
           >
             <option>Tất cả</option>
             <option>Toán Học</option>
-            <option>Vật Lý</option>
             <option>Hóa Học</option>
             <option>Tiếng Anh</option>
           </select>

@@ -1,6 +1,9 @@
 import React from "react";
+import { useSubjectCatalog } from "../context/useSubjectCatalog";
 
 function Hero() {
+  const { subjects } = useSubjectCatalog();
+
   return (
     <section className="hero" id="trang-chu">
       <div className="container hero-content">
@@ -28,7 +31,7 @@ function Hero() {
 
           <div className="hero-stats">
             <div>
-              <strong>4+</strong>
+              <strong>{subjects.length}+</strong>
               <span>Môn học</span>
             </div>
 

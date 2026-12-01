@@ -11,14 +11,6 @@ const rooms = [
   },
   {
     id: 2,
-    name: "Phòng luyện thi Vật Lý",
-    subject: "Vật Lý",
-    duration: "50 phút",
-    questions: 40,
-    status: "Sẵn sàng",
-  },
-  {
-    id: 3,
     name: "Phòng luyện thi Hóa Học",
     subject: "Hóa Học",
     duration: "45 phút",

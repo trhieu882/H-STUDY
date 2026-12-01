@@ -30,3 +30,4 @@ server/.env.*
 server/dist
 server/coverage
 server/*.tsbuildinfo
+server/private-storage
